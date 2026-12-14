@@ -1,0 +1,44 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "attendances": { ".read": true, ".write": "auth != null && auth.uid === 'ADMIN_UID'" },
+    "donations":   { ".read": true, ".write": "auth != null && auth.uid === 'ADMIN_UID'" },
+    "gallery":     { ".read": true, ".write": "auth != null && auth.uid === 'ADMIN_UID'" },
+    "matches":     { ".read": true, ".write": "auth != null && auth.uid === 'ADMIN_UID'" },
+    "members":     { ".read": true, ".write": "auth != null && auth.uid === 'ADMIN_UID'" },
+    "records":     { ".read": true, ".write": "auth != null && auth.uid === 'ADMIN_UID'" },
+    "schedule":    { ".read": true, ".write": "auth != null && auth.uid === 'ADMIN_UID'" },
+    "sponsors":    { ".read": true, ".write": "auth != null && auth.uid === 'ADMIN_UID'" },
+
+    "member_private": {
+      ".read": "auth != null && (auth.uid === 'ADMIN_UID' || auth.uid === 'MEMBER_UID')",
+      ".write": "auth != null && auth.uid === 'ADMIN_UID'"
+    },
+
+    "posts": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'ADMIN_UID'",
+      "$id": {
+        "views": { ".write": "data.parent().exists() && newData.isNumber()" }
+      }
+    },
+
+    "board": {
+      ".read": true,
+      "$post": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['author', 'title', 'body'])"
+      }
+    },
+
+    "uniform_sizes": {
+      ".read": true,
+      "$key": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['name', 'size']) && ((auth != null && auth.uid === 'ADMIN_UID') || ((newData.child('paid').val() === true) === (data.child('paid').val() === true)))"
+      }
+    }
+  }
+}

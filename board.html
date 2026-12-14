@@ -97,6 +97,7 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
   @media(max-width:640px){.main-wrap{padding:24px 16px 48px;}.page-header{padding:28px 20px;}.detail-head,.detail-body,.detail-actions,.comments-section{padding-left:16px;padding-right:16px;}.frow2{grid-template-columns:1fr;}}
 </style>
+<script src="jhfc-auth.js"></script>
 </head>
 <body>
 <nav>
@@ -285,12 +286,10 @@ document.querySelectorAll('.nav-links a').forEach(a=>{
 
 <script>
 const DB = 'https://joonghung-9a14c-default-rtdb.asia-southeast1.firebasedatabase.app';
-const MEMBER_PW = '2026'; // 회원 글쓰기 비번
 
 let allPosts = [];
-const ADMIN_PW = 'joonghung2015';
 const BOARD_ADMIN_KEY = 'jfc_board_admin';
-const isBoardAdmin = () => sessionStorage.getItem(BOARD_ADMIN_KEY) === '1';
+const isBoardAdmin = () => sessionStorage.getItem(BOARD_ADMIN_KEY) === '1' && JHFC_AUTH.signedIn('admin');
 let curPostId = null;
 let editId = null;
 let pwCb = null;
@@ -302,7 +301,7 @@ function setBoardAdminUI(){
   if(!el) return;
   if(isBoardAdmin()){
     el.innerHTML = '<span style="display:inline-flex;align-items:center;gap:5px;background:#fff7ed;color:#f97316;border:1px solid #fed7aa;font-size:12px;font-weight:700;padding:4px 10px;border-radius:6px;cursor:pointer;" id="board-admin-logout">👑 관리자 · 로그아웃</span>';
-    document.getElementById('board-admin-logout').onclick=()=>{ sessionStorage.removeItem(BOARD_ADMIN_KEY); setBoardAdminUI(); renderList(); };
+    document.getElementById('board-admin-logout').onclick=()=>{ sessionStorage.removeItem(BOARD_ADMIN_KEY); JHFC_AUTH.signOut('admin'); setBoardAdminUI(); renderList(); };
   } else {
     el.innerHTML = '<span style="display:inline-flex;align-items:center;gap:5px;background:#f9fafb;color:#6b7280;border:1px solid #e5e7eb;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px;cursor:pointer;" onclick="boardAdminLogin()">🔐 관리자</span>';
   }
@@ -310,8 +309,11 @@ function setBoardAdminUI(){
 
 function boardAdminLogin(){
   const pw = prompt('관리자 비밀번호를 입력하세요:');
-  if(pw===ADMIN_PW){ sessionStorage.setItem(BOARD_ADMIN_KEY,'1'); setBoardAdminUI(); renderList(); showToast('✅ 관리자 로그인됨'); }
-  else if(pw!==null) showToast('❌ 비밀번호가 틀렸습니다.');
+  if(pw===null) return;
+  JHFC_AUTH.signIn('admin', pw).then(function(ok){
+    if(ok){ sessionStorage.setItem(BOARD_ADMIN_KEY,'1'); setBoardAdminUI(); renderList(); showToast('✅ 관리자 로그인됨'); }
+    else showToast('❌ 비밀번호가 틀렸습니다.');
+  });
 }
 
 /* ── 관리자 글 삭제 ── */

@@ -88,6 +88,7 @@ nav{position:sticky;top:0;z-index:100;background:#111827;display:flex;align-item
 #toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(100px);background:#1f2937;color:#fff;font-size:14px;font-weight:600;padding:12px 24px;border-radius:12px;z-index:9999;transition:transform .3s;pointer-events:none;}
 #toast.show{transform:translateX(-50%) translateY(0);}
 </style>
+<script src="jhfc-auth.js"></script>
 </head>
 <body>
 
@@ -242,7 +243,6 @@ nav{position:sticky;top:0;z-index:100;background:#111827;display:flex;align-item
 <script>
 (function(){
   var DB = 'https://joonghung-9a14c-default-rtdb.asia-southeast1.firebasedatabase.app';
-  var PW = 'joonghung2015';
   var SK = 'sp_adm3';
   var CATS = {food:'🍽️ 음식', beauty:'💇 미용·뷰티', health:'💪 건강·스포츠', etc:'🏪 기타'};
   var CC = {
@@ -331,7 +331,8 @@ nav{position:sticky;top:0;z-index:100;background:#111827;display:flex;align-item
   document.getElementById('pw-inp').addEventListener('keydown',function(e){if(e.key==='Enter')checkPw();});
 
   function checkPw(){
-    if(document.getElementById('pw-inp').value===PW){
+    JHFC_AUTH.signIn('admin', document.getElementById('pw-inp').value).then(function(ok){
+    if(ok){
       admin=true; sessionStorage.setItem(SK,'1');
       document.getElementById('m-pw').classList.remove('open');
       document.getElementById('admin-bar').classList.add('show');
@@ -340,10 +341,11 @@ nav{position:sticky;top:0;z-index:100;background:#111827;display:flex;align-item
       document.getElementById('pw-err').textContent='❌ 비밀번호가 틀렸습니다.';
       document.getElementById('pw-inp').value='';
     }
+    });
   }
 
   document.getElementById('btn-exit').addEventListener('click',function(){
-    admin=false; sessionStorage.removeItem(SK);
+    admin=false; sessionStorage.removeItem(SK); JHFC_AUTH.signOut('admin');
     document.getElementById('admin-bar').classList.remove('show');
     render(); toast('관리 모드 종료');
   });
@@ -415,7 +417,7 @@ nav{position:sticky;top:0;z-index:100;background:#111827;display:flex;align-item
       });
   }
 
-  if(sessionStorage.getItem(SK)){
+  if(sessionStorage.getItem(SK) && JHFC_AUTH.signedIn('admin')){
     admin=true;
     document.getElementById('admin-bar').classList.add('show');
   }
