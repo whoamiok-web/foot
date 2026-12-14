@@ -153,6 +153,7 @@
   .nav-dropdown a{display:block;padding:9px 18px;color:#d1d5db;font-size:13px;text-decoration:none;white-space:nowrap;}
   .nav-dropdown a:hover{background:#374151!important;color:#fff!important;}
 </style>
+<script src="jhfc-auth.js"></script>
 </head>
 <body>
 <nav>
@@ -357,7 +358,6 @@ function copyAccount(e){ if(e) e.preventDefault(); navigator.clipboard.writeText
 
 <script>
 const DB = 'https://joonghung-9a14c-default-rtdb.asia-southeast1.firebasedatabase.app';
-const ADMIN_PW = 'joonghung2015';
 const ADMIN_KEY = 'jfc_admin';
 
 let allRecords = [];
@@ -366,7 +366,7 @@ let editId = null;
 let pwCb = null;
 let allCheckedAttend = false;
 
-const isAdmin = () => sessionStorage.getItem(ADMIN_KEY) === '1';
+const isAdmin = () => sessionStorage.getItem(ADMIN_KEY) === '1' && JHFC_AUTH.signedIn('admin');
 const api = (path, opt={}) => fetch(DB+path+'.json', opt).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
 
 /* ── Drive 썸네일 ── */
@@ -378,7 +378,7 @@ function setAdminUI(){
   const el=document.getElementById('admin-ui');
   if(isAdmin()){
     el.innerHTML='<span class="admin-badge" id="logout-btn">✅ 관리자 · 로그아웃</span>';
-    document.getElementById('logout-btn').onclick=()=>{ sessionStorage.removeItem(ADMIN_KEY); setAdminUI(); renderRecords(); };
+    document.getElementById('logout-btn').onclick=()=>{ sessionStorage.removeItem(ADMIN_KEY); JHFC_AUTH.signOut('admin'); setAdminUI(); renderRecords(); };
   } else el.innerHTML='';
   document.querySelectorAll('.record-admin-btns').forEach(b=>b.classList.toggle('show',isAdmin()));
 }
@@ -387,8 +387,10 @@ function setAdminUI(){
 function openPw(cb){ pwCb=cb; document.getElementById('pw-input').value=''; document.getElementById('pw-err').textContent=''; document.getElementById('pw-modal').style.display='flex'; setTimeout(()=>document.getElementById('pw-input').focus(),100); }
 function closePw(){ document.getElementById('pw-modal').style.display='none'; }
 function checkPw(){
-  if(document.getElementById('pw-input').value===ADMIN_PW){ sessionStorage.setItem(ADMIN_KEY,'1'); closePw(); setAdminUI(); if(pwCb){pwCb();pwCb=null;} }
+  JHFC_AUTH.signIn('admin', document.getElementById('pw-input').value).then(function(ok){
+  if(ok){ sessionStorage.setItem(ADMIN_KEY,'1'); closePw(); setAdminUI(); if(pwCb){pwCb();pwCb=null;} }
   else{ document.getElementById('pw-err').textContent='❌ 비밀번호가 틀렸습니다.'; document.getElementById('pw-input').value=''; }
+  });
 }
 
 /* ── 홈/원정 라디오 스타일 ── */

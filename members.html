@@ -91,6 +91,7 @@
   .footer-right{font-size:12px;color:#4b5563;white-space:nowrap;flex-shrink:0;}
   .footer-logo{font-size:17px;font-weight:900;color:#fff;}
 </style>
+<script src="jhfc-auth.js"></script>
 </head>
 <body>
 <nav>
@@ -338,8 +339,6 @@ function copyAccount(e){
 
 <script>
 const DB = 'https://joonghung-9a14c-default-rtdb.asia-southeast1.firebasedatabase.app';
-const ADMIN_PW = 'joonghung2015';
-const PHONE_PW = '2026';
 const ADMIN_KEY = 'jfc_admin';
 const EXEC_ROLES = ['회장','부회장','총무','재무','감독','수석','코치','대외'];
 const EXEC_ORDER = ['회장','부회장','총무','재무','감독','수석','코치','대외'];
@@ -355,7 +354,7 @@ const posEmoji = {FW:'🔥',MF:'⚡',DF:'🛡',GK:'🧤'};
 const posColor  = {FW:'#fff7ed',MF:'#eff6ff',DF:'#ecfdf5',GK:'#fdf4ff'};
 const posCls    = {FW:'pos-fw',MF:'pos-mf',DF:'pos-df',GK:'pos-gk'};
 
-const isAdmin = () => sessionStorage.getItem(ADMIN_KEY) === '1';
+const isAdmin = () => sessionStorage.getItem(ADMIN_KEY) === '1' && JHFC_AUTH.signedIn('admin');
 const api = (path, opt={}) => fetch(DB+path+'.json', opt).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
 
 /* 관리자 UI */
@@ -363,7 +362,7 @@ function setAdminUI(){
   const el = document.getElementById('admin-ui');
   if(isAdmin()){
     el.innerHTML = '<span class="admin-badge" id="logout-btn">✅ 관리자 · 로그아웃</span>';
-    document.getElementById('logout-btn').onclick = () => { sessionStorage.removeItem(ADMIN_KEY); setAdminUI(); renderMembers(); };
+    document.getElementById('logout-btn').onclick = () => { sessionStorage.removeItem(ADMIN_KEY); JHFC_AUTH.signOut('admin'); setAdminUI(); renderMembers(); };
   } else el.innerHTML = '';
   document.querySelectorAll('.card-actions').forEach(b => b.classList.toggle('show', isAdmin()));
 }
@@ -372,8 +371,10 @@ function setAdminUI(){
 function openPw(cb){ pwCb=cb; document.getElementById('pw-input').value=''; document.getElementById('pw-err').textContent=''; document.getElementById('pw-modal').style.display='flex'; setTimeout(()=>document.getElementById('pw-input').focus(),100); }
 function closePw(){ document.getElementById('pw-modal').style.display='none'; }
 function checkPw(){
-  if(document.getElementById('pw-input').value===ADMIN_PW){ sessionStorage.setItem(ADMIN_KEY,'1'); closePw(); setAdminUI(); if(pwCb){pwCb();pwCb=null;} }
+  JHFC_AUTH.signIn('admin', document.getElementById('pw-input').value).then(function(ok){
+  if(ok){ sessionStorage.setItem(ADMIN_KEY,'1'); closePw(); setAdminUI(); if(pwCb){pwCb();pwCb=null;} migratePhones(); }
   else{ document.getElementById('pw-err').textContent='❌ 비밀번호가 틀렸습니다.'; document.getElementById('pw-input').value=''; }
+  });
 }
 
 /* 전화번호 비번 */
@@ -386,23 +387,46 @@ function formatPhone(num){
   return num;
 }
 
+/* 연락처는 member_private 경로에 비공개로 저장 (회원 공용 계정 또는 관리자만 읽기) */
+function phoneToken(){
+  return JHFC_AUTH.token('admin').then(t=>t || JHFC_AUTH.token('member'));
+}
+function fetchPrivatePhone(memberId, legacyPhone){
+  return phoneToken().then(t=>{
+    if(!t) return legacyPhone || '';
+    return fetch(JHFC_AUTH.withAuth(DB+'/member_private/'+memberId+'.json', t))
+      .then(r=>r.ok ? r.json() : null)
+      .then(d=>(d && d.phone) || legacyPhone || '')
+      .catch(()=>legacyPhone || '');
+  });
+}
+function showPhone(memberId, phone){
+  const reveal = document.getElementById('ph-'+memberId);
+  const btn    = document.getElementById('pb-'+memberId);
+  if(!phone){ showToast('⚠️ 등록된 휴대번호가 없습니다.'); return; }
+  if(reveal){ const fp=formatPhone(phone); reveal.innerHTML = '<a href="tel:'+phone+'" style="color:var(--dark);text-decoration:none;font-weight:700;font-size:12px;">📞 '+fp+'</a>'; reveal.style.display='block'; }
+  if(btn) btn.style.display='none';
+}
 function openPhoneModal(name, phone, memberId){
+  if(JHFC_AUTH.signedIn('admin') || JHFC_AUTH.signedIn('member')){
+    fetchPrivatePhone(memberId, phone).then(p=>showPhone(memberId, p));
+    return;
+  }
   document.getElementById('phone-modal-desc').textContent = name + '님의 휴대번호를 확인하려면 비밀번호를 입력하세요.';
   document.getElementById('phone-pw').value='';
   document.getElementById('phone-pw-err').textContent='';
   document.getElementById('phone-modal').style.display='flex';
   setTimeout(()=>document.getElementById('phone-pw').focus(),100);
   phoneCb = function(){
-    const reveal = document.getElementById('ph-'+memberId);
-    const btn    = document.getElementById('pb-'+memberId);
-    if(reveal){ const fp=formatPhone(phone); reveal.innerHTML = '<a href="tel:'+phone+'" style="color:var(--dark);text-decoration:none;font-weight:700;font-size:12px;">📞 '+fp+'</a>'; reveal.style.display='block'; }
-    if(btn) btn.style.display='none';
+    fetchPrivatePhone(memberId, phone).then(p=>showPhone(memberId, p));
   };
 }
 function closePhoneModal(){ document.getElementById('phone-modal').style.display='none'; }
 function checkPhonePw(){
-  if(document.getElementById('phone-pw').value===PHONE_PW){ closePhoneModal(); if(phoneCb){phoneCb();phoneCb=null;} }
+  JHFC_AUTH.signIn('member', document.getElementById('phone-pw').value).then(function(ok){
+  if(ok){ closePhoneModal(); if(phoneCb){phoneCb();phoneCb=null;} }
   else{ document.getElementById('phone-pw-err').textContent='❌ 비밀번호가 틀렸습니다.'; document.getElementById('phone-pw').value=''; }
+  });
 }
 
 /* 회원 모달 */
@@ -415,10 +439,28 @@ function openModal(m){
   document.getElementById('f-pos').value   = m ? (m.pos||'MF') : 'MF';
   document.getElementById('f-role').value  = m ? (m.role||'') : '';
   document.getElementById('f-phone').value = m ? (m.phone||'') : '';
+  if(m && m.hasPhone && !m.phone){
+    fetchPrivatePhone(m.id, '').then(p=>{ if(editId===m.id) document.getElementById('f-phone').value = p; });
+  }
   document.getElementById('member-modal').style.display='flex';
   setTimeout(()=>document.getElementById('f-name').focus(),100);
 }
 function closeModal(){ document.getElementById('member-modal').style.display='none'; }
+
+/* 예전 공개 연락처 → 비공개 경로로 옮기기 */
+function migratePhones(){
+  const legacy = allMembers.filter(m=>m.phone);
+  if(!legacy.length || !isAdmin()) return;
+  if(!confirm('공개 상태로 저장된 휴대번호 '+legacy.length+'개를 비공개 저장소로 옮길까요?')) return;
+  const H={'Content-Type':'application/json'};
+  Promise.all(legacy.map(m=>
+    fetch(DB+'/member_private/'+m.id+'.json',{method:'PUT',headers:H,body:JSON.stringify({phone:m.phone})})
+      .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); })
+      .then(()=>fetch(DB+'/members/'+m.id+'.json',{method:'PATCH',headers:H,body:JSON.stringify({phone:null,hasPhone:true})}))
+      .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); delete m.phone; m.hasPhone=true; })
+  )).then(()=>{ renderMembers(); showToast('✅ 휴대번호를 비공개로 옮겼습니다.'); })
+    .catch(e=>showToast('❌ 옮기기 실패: '+e.message));
+}
 
 /* CRUD */
 function loadMembers(){
@@ -430,6 +472,7 @@ function loadMembers(){
     allMembers.sort((a,b)=>(parseInt(a.num)||999)-(parseInt(b.num)||999)||a.name.localeCompare(b.name,'ko'));
     renderSummary();
     renderMembers();
+    migratePhones();
   }).catch(e=>{
     document.getElementById('members-grid').innerHTML='<div class="empty">⚠️ 불러오기 실패: '+e.message+'</div>';
   });
@@ -443,21 +486,30 @@ function saveMember(){
     num:   document.getElementById('f-num').value,
     pos:   document.getElementById('f-pos').value,
     role:  document.getElementById('f-role').value,
-    phone: document.getElementById('f-phone').value.trim()
+    hasPhone: false,
+    phone: null
   };
+  const phone = document.getElementById('f-phone').value.trim();
+  data.hasPhone = !!phone;
+  const savePrivate = id => fetch(DB+'/member_private/'+id+'.json',
+    phone ? {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone})} : {method:'DELETE'})
+    .then(r=>{ if(!r.ok) throw new Error('연락처 저장 실패 (HTTP '+r.status+')'); });
+  const okRes = r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r; };
   const btn = document.getElementById('btn-submit');
   btn.disabled=true; btn.textContent='저장 중...';
   const reset = ()=>{ btn.disabled=false; btn.textContent=editId?'수정하기':'추가하기'; };
 
   if(editId){
     fetch(DB+'/members/'+editId+'.json',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
-      .then(()=>{ const i=allMembers.findIndex(m=>m.id===editId); if(i>-1) allMembers[i]={...allMembers[i],...data};
+      .then(okRes).then(()=>savePrivate(editId))
+      .then(()=>{ const i=allMembers.findIndex(m=>m.id===editId); if(i>-1){ allMembers[i]={...allMembers[i],...data}; delete allMembers[i].phone; }
         allMembers.sort((a,b)=>(parseInt(a.num)||999)-(parseInt(b.num)||999)||a.name.localeCompare(b.name,'ko'));
         renderSummary(); renderMembers(); closeModal(); showToast('✅ 수정되었습니다.'); reset(); })
       .catch(e=>{ showToast('❌ 실패: '+e.message); reset(); });
   } else {
-    fetch(DB+'/members.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,createdAt:Date.now()})})
-      .then(r=>r.json()).then(res=>{ allMembers.push({id:res.name,...data});
+    const newData = {...data, createdAt:Date.now()}; delete newData.phone;
+    fetch(DB+'/members.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(newData)})
+      .then(okRes).then(r=>r.json()).then(res=>savePrivate(res.name).then(()=>res)).then(res=>{ const nm={id:res.name,...newData}; allMembers.push(nm);
         allMembers.sort((a,b)=>(parseInt(a.num)||999)-(parseInt(b.num)||999)||a.name.localeCompare(b.name,'ko'));
         renderSummary(); renderMembers(); closeModal(); showToast('✅ 추가되었습니다.'); reset(); })
       .catch(e=>{ showToast('❌ 실패: '+e.message); reset(); });
@@ -467,6 +519,7 @@ function saveMember(){
 function delMember(id){
   if(!confirm('이 회원을 삭제하시겠습니까?')) return;
   fetch(DB+'/members/'+id+'.json',{method:'DELETE'})
+    .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return fetch(DB+'/member_private/'+id+'.json',{method:'DELETE'}); })
     .then(()=>{ allMembers=allMembers.filter(m=>m.id!==id); renderSummary(); renderMembers(); showToast('✅ 삭제되었습니다.'); })
     .catch(e=>showToast('❌ 실패: '+e.message));
 }
@@ -507,7 +560,7 @@ function renderMembers(){
         <div class="member-name">${m.name}${m.role?` <span class="role-tag">(${m.role})</span>`:''}</div>
         <span class="pos-badge ${posCls[m.pos]||''}">${m.pos||'?'}</span>
       </div>
-      ${m.phone?`<button class="phone-btn" id="pb-${m.id}" data-id="${m.id}">📱 휴대번호</button><div class="phone-reveal" id="ph-${m.id}"></div>`:''}
+      ${(m.phone||m.hasPhone)?`<button class="phone-btn" id="pb-${m.id}" data-id="${m.id}">📱 휴대번호</button><div class="phone-reveal" id="ph-${m.id}"></div>`:''}
     </div>`).join('');
 
   /* 이벤트 */

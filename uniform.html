@@ -130,6 +130,7 @@
     .row-btns{justify-content:flex-start;}
   }
 </style>
+<script src="jhfc-auth.js"></script>
 </head>
 <body>
 <nav>
@@ -396,7 +397,6 @@ document.querySelectorAll('.nav-links a').forEach(a=>{
 
 <script>
 const DB = 'https://joonghung-9a14c-default-rtdb.asia-southeast1.firebasedatabase.app';
-const ADMIN_PW = 'joonghung2015';
 const ADMIN_KEY = 'jfc_admin';
 
 let allMembers = [];
@@ -405,14 +405,14 @@ let editKey = null;
 let pwCb = null;
 let curTab = 'list';
 
-const isAdmin = () => sessionStorage.getItem(ADMIN_KEY) === '1';
+const isAdmin = () => sessionStorage.getItem(ADMIN_KEY) === '1' && JHFC_AUTH.signedIn('admin');
 
 /* 관리자 - 삭제 권한 확인용(사이즈 입력/수정은 회원 누구나 가능) */
 function setAdminUI(){
   const el = document.getElementById('admin-ui');
   if(isAdmin()){
     el.innerHTML='<span class="admin-badge" id="logout-btn">✅ 관리자 · 로그아웃</span>';
-    document.getElementById('logout-btn').onclick=()=>{ sessionStorage.removeItem(ADMIN_KEY); setAdminUI(); renderAll(); };
+    document.getElementById('logout-btn').onclick=()=>{ sessionStorage.removeItem(ADMIN_KEY); JHFC_AUTH.signOut('admin'); setAdminUI(); renderAll(); };
   } else {
     el.innerHTML='<span class="admin-badge" id="login-btn" style="background:#fff;color:var(--gray2);border-color:var(--gray3);">🔐 관리자 로그인</span>';
     document.getElementById('login-btn').onclick=()=>openPw(()=>{ setAdminUI(); renderAll(); });
@@ -424,8 +424,10 @@ function setAdminUI(){
 function openPw(cb){ pwCb=cb; document.getElementById('pw-input').value=''; document.getElementById('pw-err').textContent=''; document.getElementById('pw-modal').style.display='flex'; setTimeout(()=>document.getElementById('pw-input').focus(),100); }
 function closePw(){ document.getElementById('pw-modal').style.display='none'; }
 function checkPw(){
-  if(document.getElementById('pw-input').value===ADMIN_PW){ sessionStorage.setItem(ADMIN_KEY,'1'); closePw(); setAdminUI(); if(pwCb){pwCb();pwCb=null;} }
+  JHFC_AUTH.signIn('admin', document.getElementById('pw-input').value).then(function(ok){
+  if(ok){ sessionStorage.setItem(ADMIN_KEY,'1'); closePw(); setAdminUI(); if(pwCb){pwCb();pwCb=null;} }
   else{ document.getElementById('pw-err').textContent='❌ 비밀번호가 틀렸습니다.'; document.getElementById('pw-input').value=''; }
+  });
 }
 
 /* API */
